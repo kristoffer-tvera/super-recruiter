@@ -26,6 +26,33 @@ export function gameName(characterName: string, realm: string): string {
     return `${characterName}-${realm.replace(/[\s']/g, "")}`;
 }
 
+/** The API returns UTC timestamps without a zone suffix; treat them as UTC rather than local time. */
+export function parseUtc(value: string): Date {
+    return new Date(/(Z|[+-]\d{2}:?\d{2})$/i.test(value) ? value : `${value}Z`);
+}
+
+export interface AgePart {
+    value: number;
+    unit: "w" | "d" | "h";
+}
+
+/** Under a week: days + hours (1d 4h). A week or more: weeks + leftover days (2w 4d). Under a day: hours only. */
+export function formatAge(from: Date, now: Date = new Date()): AgePart[] {
+    const totalHours = Math.max(0, Math.floor((now.getTime() - from.getTime()) / 3_600_000));
+    const totalDays = Math.floor(totalHours / 24);
+    if (totalDays >= 7) {
+        const parts: AgePart[] = [{ value: Math.floor(totalDays / 7), unit: "w" }];
+        if (totalDays % 7 > 0) parts.push({ value: totalDays % 7, unit: "d" });
+        return parts;
+    }
+    if (totalDays >= 1) {
+        const parts: AgePart[] = [{ value: totalDays, unit: "d" }];
+        if (totalHours % 24 > 0) parts.push({ value: totalHours % 24, unit: "h" });
+        return parts;
+    }
+    return [{ value: totalHours, unit: "h" }];
+}
+
 /** A tier counts as cleared when every boss of that tier is down. The boss count differs per tier. */
 export function isTierCleared(killed: number, total: number): boolean {
     return total > 0 && killed >= total;

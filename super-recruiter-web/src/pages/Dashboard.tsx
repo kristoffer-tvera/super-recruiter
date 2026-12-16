@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { fetchPlayers, fetchPlayerByCharacterAndRealm, updatePlayerStatus, requestAiSummary } from "../api";
 import { type PlayerResponse, PlayerStatus, type PlayerFilter } from "../types";
-import { STATUS_LABELS, STATUS_BADGE, CLASS_COLORS, CLASS_ICONS, DISCOVERY_SOURCE_LABELS, DEFAULT_PAGE_SIZE, gameName, isTierCleared } from "../constants";
+import { STATUS_LABELS, STATUS_BADGE, CLASS_COLORS, CLASS_ICONS, DISCOVERY_SOURCE_LABELS, DEFAULT_PAGE_SIZE, gameName, isTierCleared, parseUtc, formatAge } from "../constants";
 import FilterBar from "../components/FilterBar";
 import PlayerDetailModal from "../components/PlayerDetailModal";
 
@@ -235,7 +235,7 @@ export default function Dashboard({ initialRealmSlug, initialCharacterName }: { 
 
                                 <div className="d-flex align-items-center justify-content-between player-card-meta">
                                     <span>
-                                        {new Date(p.updatedAt).toLocaleString(undefined, {
+                                        {parseUtc(p.updatedAt).toLocaleString(undefined, {
                                             year: "numeric",
                                             month: "2-digit",
                                             day: "2-digit",
@@ -243,6 +243,14 @@ export default function Dashboard({ initialRealmSlug, initialCharacterName }: { 
                                             minute: "2-digit",
                                             hour12: false,
                                         })}
+                                    </span>
+                                    <span className="age" title="Time since last update">
+                                        {formatAge(parseUtc(p.updatedAt)).map((part) => (
+                                            <span key={part.unit} className={`age-${part.unit}`}>
+                                                {part.value}
+                                                {part.unit}
+                                            </span>
+                                        ))}
                                     </span>
                                 </div>
 

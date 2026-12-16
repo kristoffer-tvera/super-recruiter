@@ -262,3 +262,14 @@ body {
 .progress-line .cleared-chip {
   margin-left: 0.4rem;
 }
+
+/* Time since last update */
+.age {
+  display: inline-flex;
+  gap: 0.35rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.age-w { color: #ff5c6c; }
+.age-d { color: #ff9d3d; }
+.age-h { color: #3ddc97; }
