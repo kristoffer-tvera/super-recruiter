@@ -4,6 +4,10 @@ updates:
       directory: "/"
       schedule:
           interval: weekly
+      ignore:
+          # The projects target net10.0, so stay on the .NET 10 images until the target framework is moved.
+          - dependency-name: "dotnet/*"
+            update-types: ["version-update:semver-major"]
     - package-ecosystem: github-actions
       directory: "/"
       schedule:
