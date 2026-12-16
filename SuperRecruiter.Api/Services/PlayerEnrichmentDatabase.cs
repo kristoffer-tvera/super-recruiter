@@ -17,14 +17,15 @@ public partial class PlayerDatabaseService
                 $"""
                 SELECT (raiderio_data{projection})::text AS RaiderIo,
                     (warcraftlogs_data{projection})::text AS WarcraftLogs,
-                    (wowprogress_data{projection})::text AS WowProgress
+                    (wowprogress_data{projection})::text AS WowProgress,
+                    (battlenet_data{projection})::text AS BattleNet
                 FROM players WHERE id = @Id
                 """,
                 new { Id = id },
                 cancellationToken: cancellationToken
             )
         );
-        return new(ReadSnapshot(row.RaiderIo), ReadSnapshot(row.WarcraftLogs), ReadSnapshot(row.WowProgress));
+        return new(ReadSnapshot(row.RaiderIo), ReadSnapshot(row.WarcraftLogs), ReadSnapshot(row.WowProgress), ReadSnapshot(row.BattleNet));
     }
 
     public async Task<bool> TryBeginEnrichmentAsync(int id, CancellationToken cancellationToken = default)
@@ -51,6 +52,7 @@ public partial class PlayerDatabaseService
                 """
                 UPDATE players SET raiderio_data = CAST(@RaiderIo AS jsonb),
                     warcraftlogs_data = CAST(@WarcraftLogs AS jsonb), wowprogress_data = COALESCE(CAST(@WowProgress AS jsonb), wowprogress_data),
+                    battlenet_data = COALESCE(CAST(@BattleNet AS jsonb), battlenet_data),
                     raiderio_summary = COALESCE(@RaiderIoSummary, raiderio_summary),
                     warcraftlogs_summary = COALESCE(@WarcraftLogsSummary, warcraftlogs_summary),
                     battletag = COALESCE(@BattleTag, battletag), bio = COALESCE(@Bio, bio),
@@ -69,6 +71,7 @@ public partial class PlayerDatabaseService
                     RaiderIo = snapshots.RaiderIo is null ? null : JsonSerializer.Serialize(snapshots.RaiderIo, SnapshotJsonOptions),
                     WarcraftLogs = snapshots.WarcraftLogs is null ? null : JsonSerializer.Serialize(snapshots.WarcraftLogs, SnapshotJsonOptions),
                     WowProgress = snapshots.WowProgress is null ? null : JsonSerializer.Serialize(snapshots.WowProgress, SnapshotJsonOptions),
+                    BattleNet = snapshots.BattleNet is null ? null : JsonSerializer.Serialize(snapshots.BattleNet, SnapshotJsonOptions),
                     projection.RaiderIoSummary,
                     projection.WarcraftLogsSummary,
                     projection.Details?.BattleTag,
@@ -79,7 +82,7 @@ public partial class PlayerDatabaseService
                     Progression = projection.Progression is null ? null : JsonSerializer.Serialize(projection.Progression, SnapshotJsonOptions),
                     MythicKills = projection.Progression?.Raids.Values.Sum(raid => raid.Mythic_bosses_killed),
                     TotalBosses = projection.Progression?.Raids.Values.Sum(raid => raid.Total_bosses),
-                    Succeeded = new[] { snapshots.RaiderIo, snapshots.WarcraftLogs, snapshots.WowProgress }.Any(source => source?.Outcome == "success"),
+                    Succeeded = new[] { snapshots.RaiderIo, snapshots.WarcraftLogs, snapshots.WowProgress, snapshots.BattleNet }.Any(source => source?.Outcome == "success"),
                 },
                 cancellationToken: cancellationToken
             )
@@ -138,6 +141,7 @@ public partial class PlayerDatabaseService
         public string? RaiderIo { get; set; }
         public string? WarcraftLogs { get; set; }
         public string? WowProgress { get; set; }
+        public string? BattleNet { get; set; }
     }
 }
 

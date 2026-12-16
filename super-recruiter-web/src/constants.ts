@@ -6,15 +6,30 @@ export const STATUS_LABELS: Record<PlayerStatus, string> = {
     [PlayerStatus.Contacted]: "Contacted",
     [PlayerStatus.Declined]: "Declined",
     [PlayerStatus.Blacklisted]: "Blacklisted",
+    [PlayerStatus.NotInterested]: "Not interested",
 };
 
 export const STATUS_BADGE: Record<PlayerStatus, string> = {
-    [PlayerStatus.New]: "bg-primary",
-    [PlayerStatus.Interested]: "bg-success",
-    [PlayerStatus.Contacted]: "bg-info",
-    [PlayerStatus.Declined]: "bg-secondary",
-    [PlayerStatus.Blacklisted]: "bg-danger",
+    [PlayerStatus.New]: "status-new",
+    [PlayerStatus.Interested]: "status-interested",
+    [PlayerStatus.Contacted]: "status-contacted",
+    [PlayerStatus.Declined]: "status-declined",
+    [PlayerStatus.Blacklisted]: "status-blacklisted",
+    [PlayerStatus.NotInterested]: "status-not-interested",
 };
+
+export const PAGE_SIZE_OPTIONS = [12, 24, 48, 96] as const;
+export const DEFAULT_PAGE_SIZE = 24;
+
+/** In-game notation, e.g. Name-Realm (spaces and apostrophes are dropped from realm names). */
+export function gameName(characterName: string, realm: string): string {
+    return `${characterName}-${realm.replace(/[\s']/g, "")}`;
+}
+
+/** A tier counts as cleared when every boss of that tier is down. The boss count differs per tier. */
+export function isTierCleared(killed: number, total: number): boolean {
+    return total > 0 && killed >= total;
+}
 
 export const DISCOVERY_SOURCE_LABELS: Record<number, string> = {
     0: "WoWProgress",

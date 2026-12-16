@@ -55,6 +55,7 @@ public partial class PlayerDatabaseService
                     ('players', 'raiderio_data'),
                     ('players', 'warcraftlogs_data'),
                     ('players', 'wowprogress_data'),
+                    ('players', 'battlenet_data'),
                     ('players', 'enrichment_attempted_at'),
                     ('players', 'enriched_at'),
                     ('players', 'gemini_generated_at'),
@@ -160,6 +161,7 @@ public partial class PlayerDatabaseService
             ALTER TABLE players ADD COLUMN IF NOT EXISTS raiderio_data JSONB;
             ALTER TABLE players ADD COLUMN IF NOT EXISTS warcraftlogs_data JSONB;
             ALTER TABLE players ADD COLUMN IF NOT EXISTS wowprogress_data JSONB;
+            ALTER TABLE players ADD COLUMN IF NOT EXISTS battlenet_data JSONB;
             ALTER TABLE players ADD COLUMN IF NOT EXISTS enrichment_attempted_at TIMESTAMPTZ;
             ALTER TABLE players ADD COLUMN IF NOT EXISTS enriched_at TIMESTAMPTZ;
             ALTER TABLE players ADD COLUMN IF NOT EXISTS gemini_generated_at TIMESTAMPTZ;
@@ -332,7 +334,7 @@ public partial class PlayerDatabaseService
 
         var sql =
             @"
-            UPDATE players SET status = @Status, updated_at = @Now WHERE id = @Id
+            UPDATE players SET status = @Status WHERE id = @Id
             RETURNING id, character_name AS CharacterName, class, realm, realm_slug AS RealmSlug,
                 item_level AS ItemLevel, last_updated AS LastUpdated, character_url AS CharacterUrl,
                 battletag AS BattleTag, bio, languages, specs_playing AS SpecsPlaying,
@@ -399,7 +401,7 @@ public partial class PlayerDatabaseService
         var sql =
             @"
             UPDATE players
-            SET status = @Status, updated_at = @Now
+            SET status = @Status
             WHERE LOWER(character_name) = LOWER(@CharacterName)
             AND LOWER(realm_slug) = LOWER(@RealmSlug)
             RETURNING id, character_name AS CharacterName, class, realm, realm_slug AS RealmSlug,

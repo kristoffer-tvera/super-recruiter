@@ -1,11 +1,11 @@
 import { useEffect, useState, useCallback } from "react";
 import { fetchPlayers, fetchPlayerByCharacterAndRealm, updatePlayerStatus, requestAiSummary } from "../api";
 import { type PlayerResponse, PlayerStatus, type PlayerFilter } from "../types";
-import { STATUS_LABELS, STATUS_BADGE, CLASS_COLORS, CLASS_ICONS, DISCOVERY_SOURCE_LABELS } from "../constants";
+import { STATUS_LABELS, STATUS_BADGE, CLASS_COLORS, CLASS_ICONS, DISCOVERY_SOURCE_LABELS, DEFAULT_PAGE_SIZE, gameName, isTierCleared } from "../constants";
 import FilterBar from "../components/FilterBar";
 import PlayerDetailModal from "../components/PlayerDetailModal";
 
-const PAGE_SIZE = 20;
+const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 function filterToUrl(filter: PlayerFilter): string {
     const params = new URLSearchParams();
@@ -59,6 +59,9 @@ export default function Dashboard({ initialRealmSlug, initialCharacterName }: { 
     const [selectedPlayer, setSelectedPlayer] = useState<PlayerResponse | null>(null);
     const [aiLoading, setAiLoading] = useState(false);
 
+    const pageSize = playerFilter.limit ?? PAGE_SIZE;
+    const offset = playerFilter.offset ?? 0;
+
     const reload = () => {
         setLoading(true);
         fetchPlayers(playerFilter)
@@ -68,7 +71,7 @@ export default function Dashboard({ initialRealmSlug, initialCharacterName }: { 
     };
 
     const handleFilterChange = (next: PlayerFilter) => {
-        const updated = { ...next, limit: PAGE_SIZE, offset: 0 };
+        const updated = { ...next, limit: next.limit ?? PAGE_SIZE, offset: 0 };
         setPlayerFilter(updated);
         window.history.pushState(null, "", filterToUrl(updated));
     };
@@ -157,7 +160,7 @@ export default function Dashboard({ initialRealmSlug, initialCharacterName }: { 
             {/* Filter bar */}
             <FilterBar filter={playerFilter} onChange={handleFilterChange} onRefresh={reload} />
 
-            {/* Table */}
+            {/* Cards */}
             {loading ? (
                 <div className="text-center py-5">
                     <div className="spinner-border" role="status">
@@ -165,103 +168,126 @@ export default function Dashboard({ initialRealmSlug, initialCharacterName }: { 
                     </div>
                 </div>
             ) : (
-                <div>
-                    {/* Header row */}
-                    <div className="row fw-bold border-bottom py-3 small d-none d-md-flex align-items-center" style={{ backgroundColor: "#1A1716" }}>
-                        <div className="col-2">Player</div>
-                        <div className="col-1">Class</div>
-                        <div className="col-2">Realm</div>
-                        <div className="col-1 text-end">iLvl</div>
-                        <div className="col-1 text-end">Prog</div>
-                        <div className="col-1">Status</div>
-                        <div className="col-2">Updated</div>
-                        <div className="col-2">Actions</div>
-                    </div>
-
-                    {players.map((p, i) => (
-                        <div
-                            key={p.id}
-                            className={`row align-items-center py-2 ${i % 2 === 0 ? "table-bg-light" : "table-bg-dark"}`}
-                            style={{ cursor: "pointer", borderRadius: 4 }}
-                            onClick={() => openPlayer(p)}
-                        >
+                <div className="player-grid">
+                    {players.map((p) => {
+                        const classKey = p.class?.toLowerCase() ?? "";
+                        const classColor = CLASS_COLORS[classKey] ?? "#fff";
+                        const cleared = isTierCleared(p.currentTierMythicKillCount, p.trackedRaidTotalBosses);
+                        const pct = p.trackedRaidTotalBosses > 0 ? Math.min(100, (p.currentTierMythicKillCount / p.trackedRaidTotalBosses) * 100) : 0;
+                        return (
                             <div
-                                className="col-md-2 fw-semibold"
-                                style={{
-                                    color: CLASS_COLORS[p.class?.toLowerCase()] ?? "#fff",
+                                key={p.id}
+                                className={`player-card${cleared ? " is-cleared" : ""}`}
+                                style={{ "--class-color": classColor } as React.CSSProperties}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => openPlayer(p)}
+                                onKeyDown={(e) => {
+                                    if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) {
+                                        e.preventDefault();
+                                        openPlayer(p);
+                                    }
                                 }}
                             >
-                                <span>{p.characterName}</span>
-                                {p.sources?.length > 0 && (
-                                    <span className="d-flex flex-wrap gap-1 mt-1 fw-normal">
-                                        {p.sources.map((source) => (
-                                            <span key={source} className="badge bg-secondary">
-                                                {DISCOVERY_SOURCE_LABELS[source] ?? "Other"}
-                                            </span>
-                                        ))}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="col-md-1">
-                                {CLASS_ICONS[p.class.toLowerCase()] && <img src={CLASS_ICONS[p.class.toLowerCase()]} alt={p.class} style={{ width: 20, height: 20 }} />}
-                            </div>
-                            <div className="col-md-2">{p.realm}</div>
-                            <div className="col-md-1 text-end">{p.itemLevel.toFixed(1)}</div>
-                            <div className="col-md-1 text-end">{p.trackedRaidTotalBosses > 0 ? `${p.currentTierMythicKillCount}/${p.trackedRaidTotalBosses} M` : "-"}</div>
-                            <div className="col-md-1">
-                                <span className={`badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABELS[p.status]}</span>
-                            </div>
-                            <div className="col-md-2 small">
-                                {new Date(p.updatedAt).toLocaleString(undefined, {
-                                    year: "numeric",
-                                    month: "2-digit",
-                                    day: "2-digit",
-                                    hour: "2-digit",
-                                    minute: "2-digit",
-                                    hour12: false,
-                                })}
-                            </div>
-                            <div className="col-md-2">
-                                <select
-                                    className="form-select form-select-sm"
-                                    style={{ width: "auto", minWidth: "120px" }}
-                                    value={p.status}
-                                    onClick={(e) => e.stopPropagation()}
-                                    onChange={(e) => handleStatusChange(p.realmSlug, p.characterName, Number(e.target.value) as PlayerStatus)}
-                                >
-                                    {Object.entries(STATUS_LABELS).map(([key, label]) => (
-                                        <option key={key} value={key}>
-                                            {label}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                    ))}
+                                <div className="d-flex align-items-start gap-2">
+                                    {CLASS_ICONS[classKey] && <img src={CLASS_ICONS[classKey]} alt={p.class} style={{ width: 32, height: 32, borderRadius: 6 }} />}
+                                    <div className="flex-grow-1" style={{ minWidth: 0 }}>
+                                        <div className="player-card-name" style={{ color: classColor }}>
+                                            {gameName(p.characterName, p.realm)}
+                                        </div>
+                                        <div className="player-card-meta">
+                                            {p.class} &middot; {p.itemLevel.toFixed(1)} iLvl
+                                        </div>
+                                    </div>
+                                    <span className={`status-badge ${STATUS_BADGE[p.status]}`}>{STATUS_LABELS[p.status]}</span>
+                                </div>
 
-                    {players.length === 0 && <p className="text-center text-muted mt-3">No players found</p>}
+                                {p.trackedRaidTotalBosses > 0 ? (
+                                    <div className={`prog${cleared ? " is-cleared" : ""}`}>
+                                        <div className="prog-label">
+                                            <span>
+                                                Mythic{" "}
+                                                {cleared && (
+                                                    <span className="cleared-chip" title="Tier cleared">
+                                                        ✓ Cleared
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span className="prog-value">
+                                                {p.currentTierMythicKillCount}/{p.trackedRaidTotalBosses}
+                                            </span>
+                                        </div>
+                                        <div className="prog-track" aria-hidden="true">
+                                            <div className="prog-fill" style={{ width: `${pct}%` }} />
+                                        </div>
+                                    </div>
+                                ) : (
+                                    <div className="player-card-meta">No progression data</div>
+                                )}
+
+                                <div className="d-flex flex-wrap gap-1">
+                                    {p.sources?.map((source) => (
+                                        <span key={source} className="source-badge">
+                                            {DISCOVERY_SOURCE_LABELS[source] ?? "Other"}
+                                        </span>
+                                    ))}
+                                </div>
+
+                                <div className="d-flex align-items-center justify-content-between player-card-meta">
+                                    <span>
+                                        {new Date(p.updatedAt).toLocaleString(undefined, {
+                                            year: "numeric",
+                                            month: "2-digit",
+                                            day: "2-digit",
+                                            hour: "2-digit",
+                                            minute: "2-digit",
+                                            hour12: false,
+                                        })}
+                                    </span>
+                                </div>
+
+                                <div className="d-flex gap-2" onClick={(e) => e.stopPropagation()}>
+                                    <button
+                                        type="button"
+                                        className={`action-btn interested${p.status === PlayerStatus.Interested ? " active" : ""}`}
+                                        aria-pressed={p.status === PlayerStatus.Interested}
+                                        onClick={() => handleStatusChange(p.realmSlug, p.characterName, p.status === PlayerStatus.Interested ? PlayerStatus.New : PlayerStatus.Interested)}
+                                    >
+                                        Interested
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={`action-btn not-interested${p.status === PlayerStatus.NotInterested ? " active" : ""}`}
+                                        aria-pressed={p.status === PlayerStatus.NotInterested}
+                                        onClick={() =>
+                                            handleStatusChange(p.realmSlug, p.characterName, p.status === PlayerStatus.NotInterested ? PlayerStatus.New : PlayerStatus.NotInterested)
+                                        }
+                                    >
+                                        Not interested
+                                    </button>
+                                </div>
+                            </div>
+                        );
+                    })}
+
+                    {players.length === 0 && <p className="text-center text-muted mt-3" style={{ gridColumn: "1 / -1" }}>No players found</p>}
                 </div>
             )}
 
             {/* Pagination */}
             {!loading && (
                 <div className="d-flex justify-content-center align-items-center gap-3 mt-3">
-                    <button
-                        className="btn btn-sm btn-outline-secondary"
-                        disabled={(playerFilter.offset ?? 0) === 0}
-                        onClick={() => goToPage(Math.max(0, (playerFilter.offset ?? 0) - PAGE_SIZE))}
-                    >
+                    <button className="btn btn-sm btn-outline-secondary" disabled={offset === 0} onClick={() => goToPage(Math.max(0, offset - pageSize))}>
                         &laquo; Previous
                     </button>
-                    <span className="text-muted small">Page {Math.floor((playerFilter.offset ?? 0) / PAGE_SIZE) + 1}</span>
-                    {players.length >= PAGE_SIZE && (
-                        <button className="btn btn-sm btn-outline-secondary" onClick={() => goToPage((playerFilter.offset ?? 0) + PAGE_SIZE)}>
+                    <span className="text-muted small">Page {Math.floor(offset / pageSize) + 1}</span>
+                    {players.length >= pageSize && (
+                        <button className="btn btn-sm btn-outline-secondary" onClick={() => goToPage(offset + pageSize)}>
                             Next &raquo;
                         </button>
                     )}
                 </div>
             )}
-
             {/* Player detail modal */}
             {selectedPlayer && (
                 <PlayerDetailModal

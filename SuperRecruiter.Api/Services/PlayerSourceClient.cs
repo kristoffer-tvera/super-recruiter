@@ -15,6 +15,9 @@ public sealed class PlayerSourceClient(IHttpClientFactory clients, IConfiguratio
     private readonly ConcurrentDictionary<string, DateTimeOffset> _retryAfter = new();
     private string? _token;
     private DateTimeOffset _tokenExpiresAt;
+    private readonly SemaphoreSlim _bnetGate = new(1, 1);
+    private string? _bnetToken;
+    private DateTimeOffset _bnetTokenExpiresAt;
 
     public async Task<JsonElement> FetchRaiderIoAsync(PlayerResponse player, CancellationToken cancellationToken)
     {
@@ -104,6 +107,80 @@ public sealed class PlayerSourceClient(IHttpClientFactory clients, IConfiguratio
         return result;
     }
 
+    /// <summary>
+    /// Reads the character's Battle.net achievements and keeps only Ahead of the Curve / Cutting Edge,
+    /// so the stored snapshot stays small compared to the full (multi-megabyte) achievement list.
+    /// </summary>
+    public async Task<JsonElement> FetchBattleNetAsync(PlayerResponse player, CancellationToken cancellationToken)
+    {
+        var region = (configuration["BattleNet:Region"] ?? "eu").Trim().ToLowerInvariant();
+        if (!System.Text.RegularExpressions.Regex.IsMatch(region, "^[a-z]{2}$"))
+            throw new SourceFetchException("not_configured");
+
+        var token = await BattleNetTokenAsync(cancellationToken);
+        var url =
+            $"https://{region}.api.blizzard.com/profile/wow/character/{Uri.EscapeDataString(player.RealmSlug.ToLowerInvariant())}/{Uri.EscapeDataString(player.CharacterName.ToLowerInvariant())}/achievements"
+            + $"?namespace=profile-{region}&locale=en_GB";
+        using var request = new HttpRequestMessage(HttpMethod.Get, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+        var result = await SendJsonAsync("battlenet", request, 16 * 1024 * 1024, cancellationToken);
+        if (!result.TryGetProperty("achievements", out var all) || all.ValueKind != JsonValueKind.Array)
+            throw new SourceFetchException("invalid_response");
+
+        var achievements = new List<object>();
+        foreach (var entry in all.EnumerateArray())
+        {
+            if (
+                !entry.TryGetProperty("achievement", out var achievement)
+                || !achievement.TryGetProperty("name", out var nameElement)
+                || nameElement.GetString() is not { } name
+                || !entry.TryGetProperty("completed_timestamp", out var completed)
+                || !completed.TryGetInt64(out var completedMs)
+            )
+                continue;
+            var match = BattleNetFeatPattern.Match(name);
+            if (!match.Success)
+                continue;
+            achievements.Add(
+                new
+                {
+                    id = achievement.TryGetProperty("id", out var id) && id.TryGetInt32(out var idValue) ? idValue : (int?)null,
+                    kind = match.Groups[1].Value == "Cutting Edge" ? "cuttingEdge" : "aotc",
+                    name = match.Groups[2].Value,
+                    completedAt = DateTimeOffset.FromUnixTimeMilliseconds(completedMs),
+                }
+            );
+        }
+        return JsonSerializer.SerializeToElement(new { achievements }, new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex BattleNetFeatPattern = new("^(Ahead of the Curve|Cutting Edge): (.+)$", System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    private async Task<string> BattleNetTokenAsync(CancellationToken cancellationToken)
+    {
+        await _bnetGate.WaitAsync(cancellationToken);
+        try
+        {
+            if (_bnetToken is null || DateTimeOffset.UtcNow >= _bnetTokenExpiresAt)
+            {
+                var clientId = configuration["BattleNet:ClientId"];
+                var clientSecret = configuration["BattleNet:ClientSecret"];
+                if (string.IsNullOrWhiteSpace(clientId) || string.IsNullOrWhiteSpace(clientSecret))
+                    throw new SourceFetchException("not_configured");
+                using var tokenRequest = new HttpRequestMessage(HttpMethod.Post, "https://oauth.battle.net/token");
+                tokenRequest.Headers.Authorization = new("Basic", Convert.ToBase64String(Encoding.UTF8.GetBytes($"{clientId}:{clientSecret}")));
+                tokenRequest.Content = new FormUrlEncodedContent(new Dictionary<string, string> { ["grant_type"] = "client_credentials" });
+                var token = await SendJsonAsync("battlenet-auth", tokenRequest, 64 * 1024, cancellationToken);
+                _bnetToken = token.GetProperty("access_token").GetString() ?? throw new SourceFetchException("authentication_failed");
+                _bnetTokenExpiresAt = DateTimeOffset.UtcNow.AddSeconds(Math.Max(0, token.GetProperty("expires_in").GetInt32() - 60));
+            }
+            return _bnetToken;
+        }
+        finally
+        {
+            _bnetGate.Release();
+        }
+    }
     private async Task<JsonElement> SendJsonAsync(string source, HttpRequestMessage request, int maximumBytes, CancellationToken cancellationToken)
     {
         if (_retryAfter.TryGetValue(source, out var until) && until > DateTimeOffset.UtcNow)

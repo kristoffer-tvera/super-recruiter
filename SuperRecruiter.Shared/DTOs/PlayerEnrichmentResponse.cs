@@ -7,6 +7,6 @@ public sealed record DiscoveryProgression(DateTimeOffset FetchedAt, Dictionary<s
 
 public sealed record SourceSnapshot(int SchemaVersion, JsonElement? Data, DateTimeOffset? FetchedAt, DateTimeOffset LastAttemptAt, string Outcome, string? Error = null);
 
-public sealed record PlayerEnrichmentResponse(SourceSnapshot? RaiderIo, SourceSnapshot? WarcraftLogs, SourceSnapshot? WowProgress);
+public sealed record PlayerEnrichmentResponse(SourceSnapshot? RaiderIo, SourceSnapshot? WarcraftLogs, SourceSnapshot? WowProgress, SourceSnapshot? BattleNet = null);
 
 public sealed record PlayerEnrichmentRefreshResponse(PlayerResponse Player, PlayerEnrichmentResponse Enrichment);

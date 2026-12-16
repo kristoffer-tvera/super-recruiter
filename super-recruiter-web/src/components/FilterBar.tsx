@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { type PlayerStatus, type PlayerFilter, WOW_CLASSES, ALL_STATUS_VALUES } from "../types";
-import { STATUS_LABELS, CLASS_COLORS } from "../constants";
+import { STATUS_LABELS, CLASS_COLORS, PAGE_SIZE_OPTIONS, DEFAULT_PAGE_SIZE } from "../constants";
 
 interface FilterBarProps {
     filter: PlayerFilter;
@@ -191,6 +191,23 @@ export default function FilterBar({ filter, onChange, onRefresh }: FilterBarProp
                                         })
                                     }
                                 />
+                            </div>
+                            <div className="mb-3">
+                                <label htmlFor="pageSize" className="form-label">
+                                    Cards per page
+                                </label>
+                                <select
+                                    id="pageSize"
+                                    className="form-select form-select-sm"
+                                    value={filter.limit ?? DEFAULT_PAGE_SIZE}
+                                    onChange={(e) => onChange({ ...filter, limit: parseInt(e.target.value, 10), offset: 0 })}
+                                >
+                                    {PAGE_SIZE_OPTIONS.map((size) => (
+                                        <option key={size} value={size}>
+                                            {size}
+                                        </option>
+                                    ))}
+                                </select>
                             </div>
                         </div>
                     </div>

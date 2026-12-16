@@ -4,6 +4,7 @@ export const PlayerStatus = {
     Contacted: 2,
     Declined: 3,
     Blacklisted: 4,
+    NotInterested: 5,
 } as const;
 
 export type PlayerStatus = (typeof PlayerStatus)[keyof typeof PlayerStatus];
@@ -50,6 +51,7 @@ export interface PlayerEnrichmentResponse {
     raiderIo?: SourceSnapshot;
     warcraftLogs?: SourceSnapshot;
     wowProgress?: SourceSnapshot;
+    battleNet?: SourceSnapshot;
 }
 
 export interface PlayerEnrichmentRefreshResponse {
@@ -74,4 +76,4 @@ export interface AdminConfig {
 
 export const WOW_CLASSES = ["Death Knight", "Demon Hunter", "Druid", "Evoker", "Hunter", "Mage", "Monk", "Paladin", "Priest", "Rogue", "Shaman", "Warlock", "Warrior"] as const;
 
-export const ALL_STATUS_VALUES = [PlayerStatus.New, PlayerStatus.Interested, PlayerStatus.Contacted, PlayerStatus.Declined, PlayerStatus.Blacklisted] as const;
+export const ALL_STATUS_VALUES = [PlayerStatus.New, PlayerStatus.Interested, PlayerStatus.Contacted, PlayerStatus.Declined, PlayerStatus.Blacklisted, PlayerStatus.NotInterested] as const;

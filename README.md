@@ -52,6 +52,7 @@ For website-triggered source fetching, configure these on the **API**:
 
 - `RaiderIO:ApiKey`
 - `WarcraftLogs:ClientId` and `WarcraftLogs:ClientSecret`
+- `BattleNet:ClientId`, `BattleNet:ClientSecret` and optionally `BattleNet:Region` (default `eu`), used for Ahead of the Curve / Cutting Edge achievements
 
 The API never connects to WoWProgress or FlareSolverr. It queues WoWProgress
 profile requests in memory for the local collector.

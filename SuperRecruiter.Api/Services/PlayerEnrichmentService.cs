@@ -32,8 +32,9 @@ public sealed class PlayerEnrichmentService(
             deadline.CancelAfter(TimeSpan.FromSeconds(25));
             var raiderIo = CaptureAsync(previous.RaiderIo, token => sources.FetchRaiderIoAsync(player, token), 20, deadline.Token);
             var warcraftLogs = CaptureAsync(previous.WarcraftLogs, token => sources.FetchWarcraftLogsAsync(player, token), 20, deadline.Token);
-            await Task.WhenAll(raiderIo, warcraftLogs);
-            var snapshots = new PlayerEnrichmentResponse(await raiderIo, await warcraftLogs, null);
+            var battleNet = CaptureAsync(previous.BattleNet, token => sources.FetchBattleNetAsync(player, token), 20, deadline.Token);
+            await Task.WhenAll(raiderIo, warcraftLogs, battleNet);
+            var snapshots = new PlayerEnrichmentResponse(await raiderIo, await warcraftLogs, null, await battleNet);
             cancellationToken.ThrowIfCancellationRequested();
             var trackedRaid = (await database.GetAdminConfigAsync()).TrackedRaid;
             await database.SaveEnrichmentAsync(player.Id, snapshots, Project(snapshots, trackedRaid), cancellationToken);
@@ -90,7 +91,8 @@ public sealed class PlayerEnrichmentService(
         new(
             snapshots.RaiderIo is { } raiderIo ? raiderIo with { Data = null } : null,
             snapshots.WarcraftLogs is { } warcraftLogs ? warcraftLogs with { Data = null } : null,
-            snapshots.WowProgress is { } wowProgress ? wowProgress with { Data = null } : null
+            snapshots.WowProgress is { } wowProgress ? wowProgress with { Data = null } : null,
+            snapshots.BattleNet is { } battleNet ? battleNet with { Data = null } : null
         );
 
     public static EnrichmentProjection Project(PlayerEnrichmentResponse snapshots, string? trackedRaid = null)

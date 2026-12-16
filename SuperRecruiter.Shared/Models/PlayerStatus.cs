@@ -7,4 +7,5 @@ public enum PlayerStatus
     Contacted,
     Declined,
     Blacklisted,
+    NotInterested,
 }

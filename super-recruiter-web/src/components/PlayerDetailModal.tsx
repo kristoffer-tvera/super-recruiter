@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { type PlayerResponse, type PlayerEnrichmentResponse, PlayerStatus } from "../types";
 import { EnrichmentRequestError, fetchPlayer, fetchPlayerEnrichment, fetchWowProgressPending, refreshPlayerEnrichment } from "../api";
-import { STATUS_LABELS, CLASS_COLORS, DISCOVERY_SOURCE_LABELS } from "../constants";
+import { STATUS_LABELS, CLASS_COLORS, DISCOVERY_SOURCE_LABELS, gameName, isTierCleared } from "../constants";
 
 interface PlayerDetailModalProps {
     player: PlayerResponse;
@@ -65,7 +65,9 @@ function getRecentProgress(data: unknown) {
         if (normal + heroic + mythic === 0) return [];
 
         const total = raid.total_bosses || "?";
-        const summary = raid.summary?.trim() || `${mythic || heroic || normal}/${total} ${mythic ? "M" : heroic ? "H" : "N"}`;
+        const killed = mythic || heroic || normal;
+        const cleared = isTierCleared(killed, raid.total_bosses ?? 0);
+        const summary = raid.summary?.trim() || `${killed}/${total} ${mythic ? "M" : heroic ? "H" : "N"}`;
         return [
             {
                 name: raidSlug
@@ -73,10 +75,41 @@ function getRecentProgress(data: unknown) {
                     .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
                     .join(" "),
                 summary,
+                cleared,
                 color: mythic > 0 ? "#c792ea" : heroic > 0 ? "#58a6ff" : "#62c370",
             },
         ];
     });
+}
+
+interface BattleNetFeat {
+    id?: number;
+    kind: "aotc" | "cuttingEdge";
+    name: string;
+    completedAt: string;
+}
+
+const RECENT_FEAT_LIMIT = 5;
+
+function getBattleNetAchievements(data: unknown) {
+    const feats = (data as { achievements?: BattleNetFeat[] } | undefined)?.achievements;
+    if (!Array.isArray(feats)) return null;
+
+    const sorted = [...feats].sort((a, b) => new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime());
+    return {
+        aotcCount: feats.filter((feat) => feat.kind === "aotc").length,
+        cuttingEdgeCount: feats.filter((feat) => feat.kind === "cuttingEdge").length,
+        recent: sorted.slice(0, RECENT_FEAT_LIMIT).map((feat) => {
+            const cuttingEdge = feat.kind === "cuttingEdge";
+            return {
+                key: `${feat.kind}-${feat.id ?? feat.name}`,
+                name: feat.name,
+                difficulty: cuttingEdge ? "Cutting Edge" : "Ahead of the Curve",
+                date: new Date(feat.completedAt).toLocaleDateString(),
+                color: cuttingEdge ? "#c792ea" : "#58a6ff",
+            };
+        }),
+    };
 }
 
 function getAchievementProgress(data: unknown) {
@@ -162,6 +195,15 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
     const hasAchievementSnapshot = Array.isArray((enrichment?.raiderIo?.data as RaiderIoSnapshotData | undefined)?.profile?.raid_achievement_curve);
     const achievementProgress = hasAchievementSnapshot ? getAchievementProgress(enrichment?.raiderIo?.data) : getLegacyAchievementProgress(player.raiderIoSummary);
     const warcraftLogs = getWarcraftLogsView(enrichment?.warcraftLogs?.data);
+    const battleNetFeats = getBattleNetAchievements(enrichment?.battleNet?.data);
+
+    useEffect(() => {
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") onClose();
+        };
+        window.addEventListener("keydown", onKeyDown);
+        return () => window.removeEventListener("keydown", onKeyDown);
+    }, [onClose]);
 
     useEffect(() => {
         let cancelled = false;
@@ -237,7 +279,7 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
     };
 
     const hasSnapshot = Object.values(enrichment ?? {}).some((source) => source?.fetchedAt);
-    const sourceLabels = { raiderIo: "Raider.IO", warcraftLogs: "Warcraft Logs", wowProgress: "WoWProgress" } as const;
+    const sourceLabels = { raiderIo: "Raider.IO", warcraftLogs: "Warcraft Logs", wowProgress: "WoWProgress", battleNet: "Battle.net" } as const;
 
     return (
         <>
@@ -251,11 +293,14 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
                                     color: CLASS_COLORS[player.class?.toLowerCase()] ?? "inherit",
                                 }}
                             >
-                                {player.characterName}-{player.realm}
+                                {gameName(player.characterName, player.realm)}
                             </h5>
                             <button type="button" className="btn-close" onClick={onClose} />
                         </div>
                         <div className="modal-body">
+                            <div className="row g-3 mb-3">
+                                <div className="col-12 col-md-6">
+                                    <div className="summary-panel">
                             <p>
                                 <strong>Class:</strong> {player.class} &middot; <strong>iLvl:</strong> {player.itemLevel.toFixed(1)}
                             </p>
@@ -310,7 +355,10 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
                                 </a>
                             </div>
 
-                            <section className="border-top border-bottom py-3 mb-3" aria-label="Source data">
+                                    </div>
+                                </div>
+                                <div className="col-12 col-md-6">
+                            <section className="summary-panel" aria-label="Source data">
                                 <div className="d-flex align-items-center justify-content-between gap-2 flex-wrap mb-2">
                                     <h6 className="mb-0">Source Data</h6>
                                     <button
@@ -360,6 +408,9 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
                                 )}
                             </section>
 
+                                </div>
+                            </div>
+
                             {/* Bio */}
                             {player.bio && (
                                 <div className="mb-3">
@@ -372,7 +423,7 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
 
                             <div className="row mb-3">
                                 {/* Raider.IO Summary */}
-                                {(recentProgress.length > 0 || achievementProgress.length > 0) && (
+                                {(recentProgress.length > 0 || achievementProgress.length > 0 || battleNetFeats) && (
                                     <div className="col-12">
                                         <h5>Raider.IO</h5>
                                         <div className="row">
@@ -381,14 +432,45 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
                                                     <h6 className="mt-3">Recent Progress</h6>
                                                     <ul className="list-unstyled small mb-2">
                                                         {recentProgress.map((raid) => (
-                                                            <li key={raid.name} style={{ color: raid.color }}>
+                                                            <li key={raid.name} className={`progress-line${raid.cleared ? " cleared" : ""}`} style={{ color: raid.color, opacity: raid.cleared ? 1 : 0.75 }}>
                                                                 <strong>{raid.name}</strong> | {raid.summary}
+                                                                {raid.cleared && <span className="cleared-chip">✓ Cleared</span>}
                                                             </li>
                                                         ))}
                                                     </ul>
                                                 </section>
                                             )}
-                                            {achievementProgress.length > 0 && (
+                                            {battleNetFeats ? (
+                                                <section className="col-12 col-md-6">
+                                                    <h6 className="mt-3">
+                                                        Ahead of the Curve / Cutting Edge
+                                                        <span className="ms-2 small text-muted fw-normal">via Battle.net</span>
+                                                    </h6>
+                                                    <div className="d-flex gap-2 mb-2">
+                                                        <span className="source-badge" style={{ color: "#58a6ff" }}>
+                                                            {battleNetFeats.aotcCount} AOTC
+                                                        </span>
+                                                        <span className="source-badge" style={{ color: "#c792ea" }}>
+                                                            {battleNetFeats.cuttingEdgeCount} CE
+                                                        </span>
+                                                    </div>
+                                                    {battleNetFeats.recent.length > 0 ? (
+                                                        <ul className="list-unstyled small mb-2">
+                                                            {battleNetFeats.recent.map((feat) => (
+                                                                <li key={feat.key} style={{ color: feat.color }}>
+                                                                    <strong>{feat.name}</strong> | {feat.difficulty} | {feat.date}
+                                                                </li>
+                                                            ))}
+                                                        </ul>
+                                                    ) : (
+                                                        <p className="small text-muted mb-2">None earned</p>
+                                                    )}
+                                                    {battleNetFeats.aotcCount + battleNetFeats.cuttingEdgeCount > RECENT_FEAT_LIMIT && (
+                                                        <p className="small text-muted mb-2">Showing the {RECENT_FEAT_LIMIT} most recent</p>
+                                                    )}
+                                                </section>
+                                            ) : (
+                                                achievementProgress.length > 0 && (
                                                 <section className="col-12 col-md-6">
                                                     <h6 className="mt-3">Ahead of the Curve / Cutting Edge</h6>
                                                     <ul className="list-unstyled small mb-2">
@@ -400,6 +482,7 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
                                                         ))}
                                                     </ul>
                                                 </section>
+                                                )
                                             )}
                                         </div>
                                     </div>
@@ -511,6 +594,24 @@ export default function PlayerDetailModal({ player, aiLoading, onClose, onStatus
                             </div>
                         </div>
                         <div className="modal-footer">
+                            <button
+                                type="button"
+                                className={`action-btn interested${player.status === PlayerStatus.Interested ? " active" : ""}`}
+                                style={{ flex: "0 0 auto" }}
+                                onClick={() => onStatusChange(player.realmSlug, player.characterName, player.status === PlayerStatus.Interested ? PlayerStatus.New : PlayerStatus.Interested)}
+                            >
+                                Interested
+                            </button>
+                            <button
+                                type="button"
+                                className={`action-btn not-interested${player.status === PlayerStatus.NotInterested ? " active" : ""}`}
+                                style={{ flex: "0 0 auto" }}
+                                onClick={() =>
+                                    onStatusChange(player.realmSlug, player.characterName, player.status === PlayerStatus.NotInterested ? PlayerStatus.New : PlayerStatus.NotInterested)
+                                }
+                            >
+                                Not interested
+                            </button>
                             <select
                                 className="form-select form-select-sm"
                                 style={{ width: "auto" }}

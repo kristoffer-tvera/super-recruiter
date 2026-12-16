@@ -1,13 +1,264 @@
+/* Theme: deep midnight with an amber accent. Class colors are applied inline and stay untouched. */
+:root,
+[data-bs-theme="dark"] {
+  --sr-bg: #0e1020;
+  --sr-bg-glow: #1b1745;
+  --sr-surface: #171a31;
+  --sr-surface-2: #1f2340;
+  --sr-border: #2e3460;
+  --sr-accent: #f5b83d;
+  --sr-accent-2: #7c5cff;
+  --sr-cleared: #3ddc97;
+  --sr-muted: #9aa0c8;
+
+  --bs-body-bg: var(--sr-bg);
+  --bs-body-bg-rgb: 14, 16, 32;
+  --bs-body-color: #e6e8f7;
+  --bs-border-color: var(--sr-border);
+  --bs-secondary-color: var(--sr-muted);
+  --bs-tertiary-bg: var(--sr-surface);
+  --bs-link-color: #8fb4ff;
+  --bs-link-hover-color: #b8cfff;
+  --bs-primary: var(--sr-accent-2);
+  --bs-primary-rgb: 124, 92, 255;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
+  background:
+    radial-gradient(1200px 600px at 15% -10%, var(--sr-bg-glow), transparent 60%),
+    radial-gradient(900px 500px at 100% 0%, rgba(245, 184, 61, 0.07), transparent 55%),
+    var(--sr-bg);
+  background-attachment: fixed;
 }
 
-.table-bg-light {
-  background-color: #353535;
+.navbar {
+  background: linear-gradient(90deg, #14163a, #1d1a45 60%, #2a1f3f) !important;
+  border-bottom: 1px solid var(--sr-border) !important;
 }
 
-.table-bg-dark {
-  background-color: #2b2b2b;
-  /* color: #fff; */
+.navbar-brand {
+  color: var(--sr-accent) !important;
+  letter-spacing: 0.04em;
+  font-weight: 700;
+}
+
+.nav-link.active {
+  color: var(--sr-accent) !important;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: #b9bff0;
+  --bs-btn-border-color: var(--sr-border);
+  --bs-btn-hover-bg: var(--sr-surface-2);
+  --bs-btn-hover-border-color: var(--sr-accent-2);
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: var(--sr-surface-2);
+  --bs-btn-active-border-color: var(--sr-accent-2);
+}
+
+.btn-outline-info {
+  --bs-btn-color: #8fb4ff;
+  --bs-btn-border-color: #3b4a8f;
+  --bs-btn-hover-bg: #3b4a8f;
+  --bs-btn-hover-border-color: #3b4a8f;
+}
+
+.card,
+.modal-content {
+  background-color: var(--sr-surface);
+  border-color: var(--sr-border);
+}
+
+.modal-header,
+.modal-footer {
+  border-color: var(--sr-border);
+}
+
+.form-control,
+.form-select {
+  background-color: var(--sr-surface-2);
+  border-color: var(--sr-border);
+}
+
+/* Status badges */
+.status-badge {
+  display: inline-block;
+  padding: 0.25em 0.65em;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #fff;
+}
+.status-new { background: #3b4a8f; }
+.status-interested { background: #1f9d6b; }
+.status-contacted { background: #2a8fb8; }
+.status-declined { background: #5a5f86; }
+.status-blacklisted { background: #b8324a; }
+.status-not-interested { background: #8a4a2e; }
+
+/* Source badges */
+.source-badge {
+  display: inline-block;
+  padding: 0.15em 0.55em;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  color: #c9cdf5;
+  background: rgba(124, 92, 255, 0.18);
+  border: 1px solid rgba(124, 92, 255, 0.35);
+}
+
+/* Player cards */
+.player-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 0.9rem;
+}
+
+.player-card {
+  --class-color: #fff;
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  padding: 0.85rem 0.95rem 0.8rem;
+  border: 1px solid var(--sr-border);
+  border-radius: 12px;
+  background:
+    linear-gradient(135deg, color-mix(in srgb, var(--class-color) 14%, transparent), transparent 55%),
+    var(--sr-surface);
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
+}
+
+.player-card::before {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--class-color);
+}
+
+.player-card:hover,
+.player-card:focus-visible {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, var(--class-color) 60%, var(--sr-border));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+  outline: none;
+}
+
+.player-card.is-cleared {
+  border-color: rgba(61, 220, 151, 0.45);
+}
+
+.player-card-name {
+  font-weight: 700;
+  font-size: 1.02rem;
+  line-height: 1.2;
+  word-break: break-word;
+}
+
+.player-card-meta {
+  color: var(--sr-muted);
+  font-size: 0.78rem;
+}
+
+/* Progression pill: cleared tiers stand out from partial progress */
+.prog {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.prog-label {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.78rem;
+  color: var(--sr-muted);
+}
+
+.prog-value {
+  font-weight: 700;
+  color: #cfd3f7;
+}
+
+.prog-track {
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+
+.prog-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--sr-accent-2), #a68bff);
+}
+
+.prog.is-cleared .prog-value {
+  color: var(--sr-cleared);
+}
+
+.prog.is-cleared .prog-fill {
+  background: linear-gradient(90deg, #1fb878, var(--sr-cleared));
+  box-shadow: 0 0 8px rgba(61, 220, 151, 0.55);
+}
+
+.cleared-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.1em 0.55em;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  color: #07271a;
+  background: var(--sr-cleared);
+}
+
+/* Action buttons */
+.action-btn {
+  flex: 1;
+  border-radius: 8px;
+  font-size: 0.8rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--sr-border);
+  background: transparent;
+  color: #c9cdf5;
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
+}
+
+.action-btn.interested:hover,
+.action-btn.interested.active {
+  background: #1f9d6b;
+  border-color: #1f9d6b;
+  color: #fff;
+}
+
+.action-btn.not-interested:hover,
+.action-btn.not-interested.active {
+  background: #8a4a2e;
+  border-color: #b8663f;
+  color: #fff;
+}
+
+/* Modal two-column summary */
+.summary-panel {
+  height: 100%;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--sr-border);
+  border-radius: 10px;
+  background: var(--sr-surface-2);
+}
+
+.progress-line.cleared {
+  font-weight: 700;
+}
+
+.progress-line .cleared-chip {
+  margin-left: 0.4rem;
 }
